@@ -63,10 +63,19 @@
         <button type="button" class="chip" aria-pressed="false" data-filter="painting">Painting</button>
         <button type="button" class="chip" aria-pressed="false" data-filter="drawing">Drawing</button>
         <button type="button" class="chip" aria-pressed="false" data-filter="character">Character design</button>
+        <!-- Two ways to look: drift through the pieces in space, or a plain index of everything -->
+        <div class="view-switch" role="group" aria-label="How to view the artwork">
+          <button type="button" class="view-btn" aria-pressed="true" data-view="space">space</button>
+          <button type="button" class="view-btn" aria-pressed="false" data-view="index">index</button>
+        </div>
       </div>
 
-      <!-- Masonry gallery: click a piece to see it larger -->
-      <ul class="masonry" id="gallery">
+      <!-- The gallery. In "space", pieces float at different depths and scrolling carries you through them
+           (they also drift on their own; drag to move yourself). Click a piece to see it up close. -->
+      <div class="space-track" id="spaceTrack">
+      <div class="space-sticky">
+      <div class="ring-stage" id="ringStage">
+      <ul class="ring" id="gallery">
         <li class="art-item" data-group="painting">
           <button type="button" class="art-open" data-full="assets/art/two-birds.jpg" data-title="" data-medium="Acrylic">
             <img src="assets/art/two-birds-sm.jpg" alt="Acrylic painting of two small birds among pink blossoms on a blue sky" width="1110" height="1400" loading="lazy">
@@ -159,7 +168,7 @@
         </li>
         <li class="art-item" data-group="character">
           <button type="button" class="art-open" data-full="assets/art/street-sketch.jpg" data-title="Street Study" data-medium="Pencil">
-            <img src="assets/art/street-sketch-sm.jpg" alt="Pencil perspective sketch of a street lined with hanging lights" width="1400" height="1366" loading="lazy">
+            <img src="assets/art/street-sketch-sm.jpg" alt="Pencil perspective sketch of a street lined with hanging lights" width="1268" height="1336" loading="lazy">
           </button>
           <p class="art-caption"><span>Street Study</span><small>Pencil</small></p>
         </li>
@@ -189,11 +198,31 @@
         </li>
         <li class="art-item" data-group="character">
           <button type="button" class="art-open" data-full="assets/art/alley-sketch.jpg" data-title="Alley Study" data-medium="Pencil">
-            <img src="assets/art/alley-sketch-sm.jpg" alt="Pencil perspective sketch of a narrow alley with trees" width="1050" height="1400" loading="lazy">
+            <img src="assets/art/alley-sketch-sm.jpg" alt="Pencil perspective sketch of a narrow alley with trees" width="848" height="1384" loading="lazy">
           </button>
           <p class="art-caption"><span>Alley Study</span><small>Pencil</small></p>
         </li>
       </ul>
+      </div>
+      <div class="ring-bar">
+        <p class="ring-now" id="ringNow" aria-live="polite"></p>
+        <div class="ring-controls">
+          <button type="button" class="ring-btn" id="ringPrev" aria-label="Back to the previous piece">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
+          </button>
+          <button type="button" class="ring-btn ring-auto" id="ringAuto" aria-pressed="true">
+            <svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="6" width="3.2" height="12" rx="1"/><rect x="13.8" y="6" width="3.2" height="12" rx="1"/></svg>
+            <svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l9.8-6.2a.8.8 0 0 0 0-1.4L9.2 5.1A.8.8 0 0 0 8 5.8z"/></svg>
+            <span>auto-drift</span>
+          </button>
+          <button type="button" class="ring-btn" id="ringNext" aria-label="On to the next piece">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+        <p class="space-hint">scroll to drift through</p>
+      </div>
+      </div>
+      </div>
     </section>
 
     <!-- Lightbox -->
@@ -205,8 +234,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
       </button>
       <figure>
-        <img id="lbImg" src="" alt="">
+        <div class="lb-zoom" id="lbZoom"><img id="lbImg" src="" alt="" draggable="false"></div>
         <figcaption><span id="lbTitle"></span><small id="lbMedium"></small></figcaption>
+        <p class="lb-hint">scroll or pinch to zoom · drag to look around · double-click to zoom in or out</p>
       </figure>
       <button type="button" class="lb-nav lb-next" aria-label="Next artwork">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
@@ -216,109 +246,246 @@
 
   <script src="nav.js"></script>
   <script>
-    // ---- Art gallery: filters + lightbox ----
+    // ---- Art gallery: pieces floating in depth (scroll carries you through them), or a plain index ----
     (() => {
+      const stage = document.getElementById('ringStage');
+      const track = document.getElementById('spaceTrack');
+      const list = document.getElementById('gallery');
       const items = [...document.querySelectorAll('.art-item')];
       const chips = [...document.querySelectorAll('.art-filters .chip')];
-
-      // Filtering animates: pieces that leave shrink and fade where they stand, pieces that stay
-      // glide ("pull") into their new spots, and newly shown pieces rise in one after another.
-      const gallery = document.getElementById('gallery');
+      const views = [...document.querySelectorAll('.view-btn')];
+      const now = document.getElementById('ringNow');
+      const autoBtn = document.getElementById('ringAuto');
       const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const pull = 'cubic-bezier(0.25, 1, 0.35, 1)';    // quick start, smooth stop (no overshoot)
-      let run = 0;
 
-      function resetItem(it) {
-        it.getAnimations().forEach(a => a.cancel());
-        it.removeAttribute('style');
+      // Each piece keeps a place in the line it travels along; places ease to new spots when the filter changes
+      const pieces = items.map(el => ({ el, btn: el.querySelector('.art-open'), slot: 0, target: 0, show: 1, want: 1 }));
+      let active = pieces.slice();
+      let turn = 0;                 // how far along you've travelled, in pieces
+      let spinVel = 0;              // pieces per second, from a flick
+      let auto = !reduceMotion;
+      const AUTO_SPEED = 0.2;       // pieces per second when drifting on its own
+      const SCROLL_PER_PIECE = 0.45;   // screen-heights of scrolling to pass one piece
+
+      function layout() {
+        active.forEach((p, i) => { p.target = i; p.want = 1; });
+        pieces.forEach(p => { if (!active.includes(p)) p.want = 0; });
+      }
+      layout();
+      pieces.forEach(p => { p.slot = p.target; p.show = p.want; p.el.hidden = !p.want; });
+
+      // ---- Which view: "space" or "index" (remembered; people who prefer less motion start on the index)
+      let view = 'space';
+      try { view = localStorage.getItem('art.view') || (reduceMotion ? 'index' : 'space'); } catch (e) {}
+      function setView(v) {
+        view = v;
+        try { localStorage.setItem('art.view', v); } catch (e) {}
+        views.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.view === v)));
+        const index = v === 'index';
+        track.classList.toggle('index', index);
+        list.className = index ? 'masonry' : 'ring';
+        pieces.forEach(p => {
+          p.el.removeAttribute('style');
+          if (index) p.el.hidden = !p.want;
+        });
+        sizeTrack();
+      }
+      views.forEach(b => b.addEventListener('click', () => { if (b.dataset.view !== view) setView(b.dataset.view); }));
+
+      // the space view is a tall scroll track; the stage stays pinned while you scroll through it
+      function sizeTrack() {
+        track.style.height = view === 'index' ? '' : `calc(${Math.max(active.length, 1) * SCROLL_PER_PIECE * 100}vh + 100vh)`;
+      }
+      let scrollPos = 0, scrollSmooth = null;
+      function readScroll() {
+        const r = track.getBoundingClientRect(), run = Math.max(1, track.offsetHeight - innerHeight);
+        scrollPos = Math.max(0, Math.min(1, -r.top / run)) * (track.offsetHeight - innerHeight) / innerHeight / SCROLL_PER_PIECE;
+      }
+      addEventListener('scroll', readScroll, { passive: true });
+
+      const hash = k => { const x = Math.sin(k * 127.1) * 43758.5453; return x - Math.floor(x); };   // steady "random" per piece
+
+      // pieces hang at different depths and drift towards you, then slip past
+      function place(p, i, n, W, H) {
+        const cardH = Math.min(H * 0.46, 280);
+        const k = ((p.slot - turn) / n % 1 + 1) % 1;              // 0 = right in front of you, 1 = far away
+        const ang = i * 2.39996 + 0.6, r = (0.5 + 0.5 * hash(i + 1)) * Math.min(W * 0.5, 680);   // spread out, leaving the centre clear
+        const x = Math.cos(ang) * r, y = Math.sin(ang) * r * 0.5 - H * 0.04, z = 260 - k * 3400;
+        const near = Math.min(1, k / 0.07), far = Math.min(1, (1 - k) / 0.25);   // fade in from the distance, out as it passes
+        return { cardH, x, y, z, ry: -x / 1800, op: near * far * (0.35 + 0.65 * (1 - k)), sat: 0.6 + 0.4 * (1 - k), score: k > 0.06 ? 1 - k : -1 };
       }
 
-      function applyFilter(f) {
-        const token = ++run;
-        const matches = it => f === 'all' || it.dataset.group === f;
-
-        // Settle any animation still running from a previous click
-        items.forEach(it => { if (it.dataset.leaving) { it.hidden = true; delete it.dataset.leaving; } resetItem(it); });
-
-        if (reduceMotion) { items.forEach(it => { it.hidden = !matches(it); }); return; }
-
-        const box = gallery.getBoundingClientRect();
-        const before = new Map(items.filter(it => !it.hidden).map(it => [it, it.getBoundingClientRect()]));
-        const leaving = items.filter(it => !it.hidden && !matches(it));
-        const entering = items.filter(it => it.hidden && matches(it));
-        const staying = items.filter(it => !it.hidden && matches(it));
-
-        // Pin leaving pieces where they are, outside the layout, so the rest can reflow underneath
-        leaving.forEach(it => {
-          const r = before.get(it);
-          it.dataset.leaving = '1';
-          Object.assign(it.style, {
-            position: 'absolute', top: `${r.top - box.top}px`, left: `${r.left - box.left}px`,
-            width: `${r.width}px`, margin: '0', pointerEvents: 'none', zIndex: '0'
-          });
+      function draw() {
+        const n = Math.max(active.length, 1);
+        const W = stage.clientWidth, H = stage.clientHeight;
+        let front = null, best = -1e9;
+        pieces.forEach((p, i) => {
+          if (p.show < 0.01 && !p.want) { p.el.hidden = true; return; }
+          p.el.hidden = false;
+          const q = place(p, i, n, W, H);
+          p.el.style.height = q.cardH + 'px';
+          p.el.style.transform = `translate(-50%, -50%) translate3d(${q.x.toFixed(1)}px, ${q.y.toFixed(1)}px, ${q.z.toFixed(1)}px) rotateY(${q.ry.toFixed(3)}rad) scale(${(0.7 + 0.3 * p.show).toFixed(3)})`;
+          p.el.style.opacity = (Math.max(0, q.op) * p.show).toFixed(3);
+          p.el.style.visibility = q.op * p.show < 0.01 ? 'hidden' : '';
+          p.el.style.pointerEvents = q.score > 0.45 ? '' : 'none';   // only the nearer pieces can be clicked or hovered, not the far-off ones
+          const lit = p === hoverPiece;
+          p.el.style.zIndex = lit ? '9999' : String(Math.round(5000 + q.z));
+          const blur = lit ? 0 : focus * 5;
+          p.el.style.filter = `saturate(${(q.sat * (lit ? 1 : 1 - 0.35 * focus)).toFixed(2)})` + (blur > 0.05 ? ` blur(${blur.toFixed(1)}px)` : '');
+          if (!lit && focus > 0.01) p.el.style.opacity = (Math.max(0, q.op) * p.show * (1 - 0.35 * focus)).toFixed(3);
+          if (p.want && q.score > best) { best = q.score; front = p; }
         });
-        entering.forEach(it => { it.hidden = false; });
-
-        // Pieces that stay: start at the old spot, glide to the new one
-        staying.forEach((it, i) => {
-          const a = before.get(it), b = it.getBoundingClientRect();
-          const dx = a.left - b.left, dy = a.top - b.top;
-          if (!dx && !dy) return;
-          it.animate(
-            [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }],
-            { duration: 450, delay: 30 + i * 8, easing: pull, fill: 'backwards' }
-          );
-        });
-
-        leaving.forEach(it => {
-          it.animate(
-            [{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(0.97)' }],
-            { duration: 180, easing: 'cubic-bezier(0.4, 0, 1, 1)', fill: 'forwards' }
-          ).finished.then(() => {
-            if (token !== run) return;
-            it.hidden = true;
-            delete it.dataset.leaving;
-            resetItem(it);
-          }).catch(() => {});
-        });
-
-        entering.forEach((it, i) => {
-          it.animate(
-            [{ opacity: 0, transform: 'translateY(10px) scale(0.98)' }, { opacity: 1, transform: 'none' }],
-            { duration: 400, delay: 90 + i * 20, easing: pull, fill: 'backwards' }
-          );
-        });
+        if (front && now.dataset.for !== String(pieces.indexOf(front))) {
+          now.dataset.for = String(pieces.indexOf(front));
+          const t = front.btn.dataset.title, m = front.btn.dataset.medium;
+          now.innerHTML = (t ? `<span>${t}</span>` : '') + `<small>${m}</small>`;
+        }
       }
 
+      // ---- Motion: scrolling carries you forward, plus a slow drift, flick momentum, and pieces gliding to new places
+      let last = 0;
+      function frame(ms) {
+        const dt = Math.min(0.05, (ms - (last || ms)) / 1000); last = ms;
+        requestAnimationFrame(frame);
+        if (view === 'index') return;
+        if (scrollSmooth === null) scrollSmooth = scrollPos;
+        const before = scrollSmooth;
+        scrollSmooth += (scrollPos - scrollSmooth) * Math.min(1, dt * 7);   // a soft follow, so scrolling glides
+        turn += scrollSmooth - before;
+        if (!dragging) {
+          turn += spinVel * dt;
+          spinVel *= Math.exp(-dt * 2.2);
+          if (Math.abs(spinVel) < 0.01) spinVel = 0;
+          if (auto && !spinVel && !paused()) turn += AUTO_SPEED * dt * (1 - 0.45 * focus);   // slows (but keeps going) while you hover a piece
+          if (snapTo !== null) {                                  // gliding to a chosen piece (arrows / keys)
+            const d = snapTo - turn; turn += d * Math.min(1, dt * 4);
+            if (Math.abs(d) < 0.002) { turn = snapTo; snapTo = null; }
+          }
+        }
+        focus += ((hoverPiece && !dragging ? 1 : 0) - focus) * Math.min(1, dt * 8);
+        pieces.forEach(p => {
+          p.slot += (p.target - p.slot) * Math.min(1, dt * 5);
+          p.show += (p.want - p.show) * Math.min(1, dt * 6);
+        });
+        draw();
+      }
+
+      // the drift rests while the viewer is open; hovering a piece softly blurs everything else
+      let hoverPiece = null, focus = 0;
+      const box = document.getElementById('lightbox');
+      const paused = () => box.open;
+      stage.addEventListener('pointerover', e => { const it = e.target.closest('.art-item'); hoverPiece = it && pieces.find(p => p.el === it) || null; });
+      stage.addEventListener('pointerleave', () => { hoverPiece = null; });
+
+      autoBtn.addEventListener('click', () => {
+        auto = !auto;
+        autoBtn.setAttribute('aria-pressed', String(auto));
+      });
+      if (!auto) autoBtn.setAttribute('aria-pressed', 'false');
+
+      // ---- Move yourself: drag (or swipe) sideways, flick to glide; arrows and keys step one piece
+      let dragging = false, dragX = 0, dragT = 0, moved = 0, snapTo = null;
+      stage.addEventListener('pointerdown', e => {
+        if (view === 'index') return;
+        dragging = true; dragX = e.clientX; dragT = performance.now(); moved = 0; spinVel = 0; snapTo = null;
+      });
+      addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - dragX, t = performance.now();
+        const perSlot = stage.clientWidth * 0.18;                 // drag this far to move one piece
+        turn -= dx / perSlot; moved += Math.abs(dx);
+        const v = -dx / perSlot / Math.max(0.008, (t - dragT) / 1000);
+        spinVel += (v - spinVel) * 0.4;
+        dragX = e.clientX; dragT = t;
+        if (moved > 6) stage.classList.add('dragging');
+      });
+      addEventListener('pointerup', () => {
+        if (!dragging) return;
+        dragging = false;
+        if (performance.now() - dragT > 100) spinVel = 0;        // held still before letting go: no flick
+        spinVel = Math.max(-6, Math.min(6, spinVel));
+        setTimeout(() => stage.classList.remove('dragging'), 0);
+      });
+      function stepBy(d) { spinVel = 0; snapTo = (snapTo ?? Math.round(turn)) + d; }
+      document.getElementById('ringPrev').addEventListener('click', () => stepBy(-1));
+      document.getElementById('ringNext').addEventListener('click', () => stepBy(1));
+      stage.addEventListener('keydown', e => {
+        if (view === 'index') return;
+        if (e.key === 'ArrowLeft') { stepBy(-1); e.preventDefault(); }
+        if (e.key === 'ArrowRight') { stepBy(1); e.preventDefault(); }
+      });
+      // tabbing to a piece brings it close
+      pieces.forEach(p => p.btn.addEventListener('focus', () => {
+        if (view === 'index') return;
+        const n = active.length, i = active.indexOf(p);
+        if (i < 0) return;
+        const k = Math.round((turn - i) / n);
+        snapTo = i + k * n + 0.15; spinVel = 0;
+      }));
+
+      // ---- Filters: pieces that leave shrink away; in the index they simply show or hide
       chips.forEach(chip => chip.addEventListener('click', () => {
         if (chip.getAttribute('aria-pressed') === 'true') return;
         chips.forEach(c => c.setAttribute('aria-pressed', String(c === chip)));
-        applyFilter(chip.dataset.filter);
+        const f = chip.dataset.filter;
+        active = pieces.filter(p => f === 'all' || p.el.dataset.group === f);
+        layout();
+        snapTo = null; spinVel = 0;
+        if (view === 'index') pieces.forEach(p => { p.el.hidden = !p.want; p.show = p.want; p.slot = p.target; });
+        else pieces.forEach(p => { if (p.want && p.show < 0.02) p.slot = p.target; });   // newcomers appear in place
+        sizeTrack(); readScroll(); scrollSmooth = scrollPos;
       }));
 
-      const box = document.getElementById('lightbox');
+      setView(view);
+      readScroll();
+      requestAnimationFrame(frame);
+      addEventListener('resize', () => { readScroll(); if (view !== 'index') draw(); });
+
+      // ---- Up-close viewer: the piece grows out of the ring; scroll/pinch to zoom, drag to look around
+      const zoomBox = document.getElementById('lbZoom');
       const img = document.getElementById('lbImg');
       const title = document.getElementById('lbTitle');
       const medium = document.getElementById('lbMedium');
-      let current = 0;
-      const visible = () => items.filter(it => !it.hidden && !it.dataset.leaving).map(it => it.querySelector('.art-open'));
-
-      function show(btn) {
-        const list = visible();
-        current = list.indexOf(btn);
-        img.src = btn.dataset.full;
-        img.alt = btn.querySelector('img').alt;
-        title.textContent = btn.dataset.title;
-        medium.textContent = btn.dataset.medium;
+      let current = 0, zoom = 1, panX = 0, panY = 0;
+      const applyZoom = () => {
+        img.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
+        zoomBox.classList.toggle('zoomed', zoom > 1.01);
+      };
+      function clampPan() {
+        const w = img.offsetWidth, h = img.offsetHeight;
+        const mx = Math.max(0, (w * zoom - w) / 2), my = Math.max(0, (h * zoom - h) / 2);
+        panX = Math.max(-mx, Math.min(mx, panX)); panY = Math.max(-my, Math.min(my, panY));
       }
-      function step(d) {
-        const list = visible();
-        show(list[(current + d + list.length) % list.length]);
+      function setZoom(z, cx, cy) {                                // zoom about a point (relative to the image centre)
+        const nz = Math.max(1, Math.min(4, z));
+        panX = cx - (cx - panX) * nz / zoom; panY = cy - (cy - panY) * nz / zoom;
+        zoom = nz; if (zoom === 1) { panX = 0; panY = 0; }
+        clampPan(); applyZoom();
       }
-
-      document.querySelectorAll('.art-open').forEach(btn => btn.addEventListener('click', () => {
-        show(btn);
+      function show(p) {
+        current = active.indexOf(p);
+        zoom = 1; panX = 0; panY = 0; applyZoom();
+        img.src = p.btn.dataset.full;
+        img.alt = p.btn.querySelector('img').alt;
+        title.textContent = p.btn.dataset.title;
+        medium.textContent = p.btn.dataset.medium;
+      }
+      function step(d) { show(active[(current + d + active.length) % active.length]); }
+      pieces.forEach(p => p.btn.addEventListener('click', e => {
+        if (stage.classList.contains('dragging')) { e.preventDefault(); return; }   // that was a drag, not a click
+        const from = p.btn.getBoundingClientRect();
+        show(p);
         box.showModal();
+        if (reduceMotion) return;
+        const grow = () => {                                       // grow out of the card's spot in the ring
+          const to = img.getBoundingClientRect();
+          if (!to.width) return;
+          img.animate([
+            { transform: `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${from.width / to.width})`, opacity: 0.6 },
+            { transform: 'none', opacity: 1 },
+          ], { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
+        };
+        img.complete ? grow() : img.addEventListener('load', grow, { once: true });
       }));
       box.querySelector('.lb-close').addEventListener('click', () => box.close());
       box.querySelector('.lb-prev').addEventListener('click', () => step(-1));
@@ -328,6 +495,34 @@
         if (e.key === 'ArrowLeft') step(-1);
         if (e.key === 'ArrowRight') step(1);
       });
+      // zooming: wheel / trackpad, double-click, and two-finger pinch; dragging pans when zoomed in
+      const centreOf = e => { const r = zoomBox.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; };
+      zoomBox.addEventListener('wheel', e => { e.preventDefault(); const [cx, cy] = centreOf(e); setZoom(zoom * Math.exp(-e.deltaY * 0.0025), cx, cy); }, { passive: false });
+      zoomBox.addEventListener('dblclick', e => { const [cx, cy] = centreOf(e); setZoom(zoom > 1.01 ? 1 : 2.5, cx, cy); });
+      const touches = new Map(); let pinch = null, pan = null;
+      zoomBox.addEventListener('pointerdown', e => {
+        zoomBox.setPointerCapture(e.pointerId);
+        touches.set(e.pointerId, [e.clientX, e.clientY]);
+        if (touches.size === 2) {
+          const [a, b] = [...touches.values()];
+          pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: zoom }; pan = null;
+        } else pan = { x: e.clientX, y: e.clientY };
+      });
+      zoomBox.addEventListener('pointermove', e => {
+        if (!touches.has(e.pointerId)) return;
+        touches.set(e.pointerId, [e.clientX, e.clientY]);
+        if (pinch && touches.size === 2) {
+          const [a, b] = [...touches.values()];
+          const r = zoomBox.getBoundingClientRect();
+          setZoom(pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, (a[0] + b[0]) / 2 - r.left - r.width / 2, (a[1] + b[1]) / 2 - r.top - r.height / 2);
+        } else if (pan && zoom > 1.01) {
+          panX += e.clientX - pan.x; panY += e.clientY - pan.y; pan = { x: e.clientX, y: e.clientY };
+          clampPan(); applyZoom();
+        }
+      });
+      const lift = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (!touches.size) pan = null; };
+      zoomBox.addEventListener('pointerup', lift);
+      zoomBox.addEventListener('pointercancel', lift);
     })();
   </script>
 </body>

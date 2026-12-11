@@ -1223,3 +1223,65 @@ h1, h2, h3, .lede { text-wrap: balance; }
 }
 .duck-say.show { opacity: 1; transform: translate(-50%, calc(-100% - 15px)) scale(1); }
 @media (prefers-reduced-motion: reduce) { .duck-say { transition: opacity 0.2s ease; } }
+/* ---------- Art: pieces floating in depth; scrolling carries you through them ---------- */
+.ring-stage {
+  position: relative; width: 100vw; margin-left: calc(50% - 50vw); height: calc(100vh - 150px); min-height: 360px;
+  perspective: 900px; perspective-origin: 50% 45%; overflow: hidden;
+  touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none;
+}
+.ring-stage.dragging { cursor: grabbing; }
+.ring { position: absolute; inset: 0; list-style: none; margin: 0; padding: 0; transform-style: preserve-3d; pointer-events: none; }   /* clicks go to the pieces, not this layer */
+.ring .art-item { position: absolute; left: 50%; top: 52%; margin: 0; will-change: transform, opacity; pointer-events: auto; }
+.ring .art-item[hidden] { display: none; }
+.ring .art-open { height: 100%; width: auto; cursor: zoom-in; box-shadow: 0 18px 40px -22px rgba(30, 30, 28, 0.45); }
+.ring .art-open img { height: 100%; width: auto; -webkit-user-drag: none; }
+.ring .art-open:hover img { transform: none; }
+.ring .art-caption { display: none; }       /* the piece facing you is named below the ring instead */
+.ring-bar { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 8px; }
+.ring-now { display: flex; gap: 10px; align-items: baseline; min-height: 18px; margin: 0; font-size: 12px; }
+.ring-now span { color: var(--ink); }
+.ring-now small { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
+.ring-controls { display: flex; align-items: center; gap: 8px; }
+.ring-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 32px; padding: 0 9px; justify-content: center;
+  border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--muted);
+  font: inherit; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.ring-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+.ring-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.ring-btn svg { width: 15px; height: 15px; }
+.ring-auto { padding: 0 12px 0 10px; }
+.ring-auto svg { width: 12px; height: 12px; }
+.ring-auto[aria-pressed="true"] .i-play, .ring-auto[aria-pressed="false"] .i-pause { display: none; }
+@media (max-width: 720px) { .ring-stage { perspective: 800px; } }
+/* Up-close viewer: zoom and look around */
+.lb-zoom { overflow: hidden; border-radius: 2px; touch-action: none; cursor: zoom-in; display: flex; justify-content: center; }
+.lb-zoom.zoomed { cursor: grab; }
+.lb-zoom.zoomed:active { cursor: grabbing; }
+.lb-zoom img { transform-origin: center; transition: transform 0.08s linear; user-select: none; -webkit-user-drag: none; }
+.lb-hint { margin: 10px 0 0; font-size: 11px; letter-spacing: 0.04em; color: #8f8e89; text-align: center; }
+@media (hover: none) { .lb-hint { display: none; } }
+/* The space view pins the stage while the page scrolls through a tall track */
+.space-track { position: relative; }
+.space-sticky { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
+.space-sticky .ring-stage { flex: 1; height: auto; }          /* the stage fills the screen above the controls */
+.space-sticky .ring-bar { padding-bottom: 22px; }
+.art-page:has(.space-track:not(.index)) { padding-bottom: 0; }   /* no empty strip under the drifting gallery */
+.space-hint { margin: 0; font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--faint); }
+/* The index view: everything laid out plainly, easy to scan */
+.space-track.index .space-sticky { position: static; height: auto; display: block; }
+.space-track.index .ring-stage { width: auto; height: auto; min-height: 0; margin: 0; perspective: none; overflow: visible; cursor: auto; }
+.space-track.index .ring-bar { display: none; }
+/* Space / index switch, sitting at the end of the filter row */
+.view-switch { display: inline-flex; margin-left: auto; border: 1px solid var(--line); border-radius: 999px; padding: 2px; }
+.view-btn {
+  padding: 4px 12px; border: 0; border-radius: 999px; background: none; color: var(--muted);
+  font: inherit; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+.view-btn:hover { color: var(--ink); }
+.view-btn[aria-pressed="true"] { color: var(--bg); background: var(--ink); }
+.view-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 720px) { .view-switch { margin-left: 0; } }
+.space-track { overflow-anchor: none; }
