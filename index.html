@@ -107,6 +107,8 @@
           <img class="branch" data-sway="1.6" src="assets/hero/branches/willow-centre.webp" alt="" draggable="false" style="left:39.800%;top:0%;width:10.250%;transform-origin:36.1% 0%">
           <img class="branch" data-sway="0.9" src="assets/hero/branches/ivy.webp" alt="" draggable="false" style="left:48.150%;top:0%;width:15.900%;transform-origin:43.1% 0%">
         </div></div>
+        <!-- What the duck says when you tap it -->
+        <div class="duck-say" id="duckSay" role="status" aria-live="polite" hidden></div>
         <!-- Falling leaves land on top of everything, the duck included -->
         <div class="ripples leaves" id="leaves" aria-hidden="true"></div>
       </div>
@@ -615,9 +617,41 @@
       });
       stage.addEventListener('pointerleave', () => { wakeAt = null; });
 
+      // Tap the duck and it says something: a welcome, then where the work is, then a random line (from all of them) each time after
+      const FIRST = ["hi! welcome to katie's portfolio", "katie's work is just below, scroll down!"];
+      const LINES = [
+        'quack!',
+        'the water is lovely today',
+        'try pulling the lamp string',
+        'the fireflies come out at night',
+        'snow angels are my specialty',
+        'welcome to my pond',
+        ...FIRST,
+      ];
+      const bubble = document.getElementById('duckSay');
+      let taps = 0, line = -1, hideTimer = null;
+      function say() {
+        taps++;
+        let text;
+        if (taps <= FIRST.length) { text = FIRST[taps - 1]; line = LINES.indexOf(text); }
+        else {                                                    // random, but never the same line twice in a row
+          let next; do next = Math.floor(Math.random() * LINES.length); while (next === line && LINES.length > 1);
+          line = next; text = LINES[line];
+        }
+        const head = canvasPoint({ x: 1150, y: 655 });          // just above the leaf hat
+        bubble.textContent = text;
+        bubble.style.left = head.x + 'px'; bubble.style.top = head.y + 'px';
+        // snap back to small and invisible with no transition, so every line pops in fresh
+        bubble.hidden = false; bubble.style.transition = 'none'; bubble.classList.remove('show');
+        void bubble.offsetWidth;
+        bubble.style.transition = ''; bubble.classList.add('show');
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(() => bubble.classList.remove('show'), 2800);
+      }
+
       stage.addEventListener('pointerdown', e => {
         if (e.target.closest('.lamp')) return;          // the lamp keeps its own job
-        if (overDuck(e)) angelUntil = performance.now() + 3600;   // tap the duck: a few snow angels
+        if (overDuck(e)) { angelUntil = performance.now() + 3600; say(); }   // tap the duck: a few snow angels and a word
         const f = hitFloater(e); if (f) nudge(f, 1);    // tap a plant: it dips under and bobs back up
         const box = stage.getBoundingClientRect();
         ripple(e.clientX - box.left, e.clientY - box.top);
