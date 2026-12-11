@@ -234,9 +234,8 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>
       </button>
       <figure>
-        <div class="lb-zoom" id="lbZoom"><img id="lbImg" src="" alt="" draggable="false"></div>
+        <img id="lbImg" src="" alt="">
         <figcaption><span id="lbTitle"></span><small id="lbMedium"></small></figcaption>
-        <p class="lb-hint">scroll or pinch to zoom · drag to look around · double-click to zoom in or out</p>
       </figure>
       <button type="button" class="lb-nav lb-next" aria-label="Next artwork">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
@@ -464,30 +463,13 @@
         else if ((list.clientWidth < 700) !== packedFor) { packedFor = !packedFor; packIndex(); }   // 3 columns ↔ 2
       });
 
-      // ---- Up-close viewer: the piece grows out of the ring; scroll/pinch to zoom, drag to look around
-      const zoomBox = document.getElementById('lbZoom');
+      // ---- Viewer: click a piece to see it larger
       const img = document.getElementById('lbImg');
       const title = document.getElementById('lbTitle');
       const medium = document.getElementById('lbMedium');
-      let current = 0, zoom = 1, panX = 0, panY = 0;
-      const applyZoom = () => {
-        img.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom})`;
-        zoomBox.classList.toggle('zoomed', zoom > 1.01);
-      };
-      function clampPan() {
-        const w = img.offsetWidth, h = img.offsetHeight;
-        const mx = Math.max(0, (w * zoom - w) / 2), my = Math.max(0, (h * zoom - h) / 2);
-        panX = Math.max(-mx, Math.min(mx, panX)); panY = Math.max(-my, Math.min(my, panY));
-      }
-      function setZoom(z, cx, cy) {                                // zoom about a point (relative to the image centre)
-        const nz = Math.max(1, Math.min(4, z));
-        panX = cx - (cx - panX) * nz / zoom; panY = cy - (cy - panY) * nz / zoom;
-        zoom = nz; if (zoom === 1) { panX = 0; panY = 0; }
-        clampPan(); applyZoom();
-      }
+      let current = 0;
       function show(p) {
         current = active.indexOf(p);
-        zoom = 1; panX = 0; panY = 0; applyZoom();
         img.src = p.btn.dataset.full;
         img.alt = p.btn.querySelector('img').alt;
         title.textContent = p.btn.dataset.title;
@@ -496,19 +478,8 @@
       function step(d) { show(active[(current + d + active.length) % active.length]); }
       pieces.forEach(p => p.btn.addEventListener('click', e => {
         if (stage.classList.contains('dragging')) { e.preventDefault(); return; }   // that was a drag, not a click
-        const from = p.btn.getBoundingClientRect();
         show(p);
         box.showModal();
-        if (reduceMotion) return;
-        const grow = () => {                                       // grow out of the card's spot in the ring
-          const to = img.getBoundingClientRect();
-          if (!to.width) return;
-          img.animate([
-            { transform: `translate(${from.left + from.width / 2 - (to.left + to.width / 2)}px, ${from.top + from.height / 2 - (to.top + to.height / 2)}px) scale(${from.width / to.width})`, opacity: 0.6 },
-            { transform: 'none', opacity: 1 },
-          ], { duration: 420, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });
-        };
-        img.complete ? grow() : img.addEventListener('load', grow, { once: true });
       }));
       box.querySelector('.lb-close').addEventListener('click', () => box.close());
       box.querySelector('.lb-prev').addEventListener('click', () => step(-1));
@@ -518,34 +489,6 @@
         if (e.key === 'ArrowLeft') step(-1);
         if (e.key === 'ArrowRight') step(1);
       });
-      // zooming: wheel / trackpad, double-click, and two-finger pinch; dragging pans when zoomed in
-      const centreOf = e => { const r = zoomBox.getBoundingClientRect(); return [e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2]; };
-      zoomBox.addEventListener('wheel', e => { e.preventDefault(); const [cx, cy] = centreOf(e); setZoom(zoom * Math.exp(-e.deltaY * 0.0025), cx, cy); }, { passive: false });
-      zoomBox.addEventListener('dblclick', e => { const [cx, cy] = centreOf(e); setZoom(zoom > 1.01 ? 1 : 2.5, cx, cy); });
-      const touches = new Map(); let pinch = null, pan = null;
-      zoomBox.addEventListener('pointerdown', e => {
-        zoomBox.setPointerCapture(e.pointerId);
-        touches.set(e.pointerId, [e.clientX, e.clientY]);
-        if (touches.size === 2) {
-          const [a, b] = [...touches.values()];
-          pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: zoom }; pan = null;
-        } else pan = { x: e.clientX, y: e.clientY };
-      });
-      zoomBox.addEventListener('pointermove', e => {
-        if (!touches.has(e.pointerId)) return;
-        touches.set(e.pointerId, [e.clientX, e.clientY]);
-        if (pinch && touches.size === 2) {
-          const [a, b] = [...touches.values()];
-          const r = zoomBox.getBoundingClientRect();
-          setZoom(pinch.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, (a[0] + b[0]) / 2 - r.left - r.width / 2, (a[1] + b[1]) / 2 - r.top - r.height / 2);
-        } else if (pan && zoom > 1.01) {
-          panX += e.clientX - pan.x; panY += e.clientY - pan.y; pan = { x: e.clientX, y: e.clientY };
-          clampPan(); applyZoom();
-        }
-      });
-      const lift = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (!touches.size) pan = null; };
-      zoomBox.addEventListener('pointerup', lift);
-      zoomBox.addEventListener('pointercancel', lift);
     })();
   </script>
 </body>

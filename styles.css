@@ -1259,13 +1259,6 @@ h1, h2, h3, .lede { text-wrap: balance; }
 .ring-auto svg { width: 12px; height: 12px; }
 .ring-auto[aria-pressed="true"] .i-play, .ring-auto[aria-pressed="false"] .i-pause { display: none; }
 @media (max-width: 720px) { .ring-stage { perspective: 800px; } }
-/* Up-close viewer: zoom and look around */
-.lb-zoom { overflow: hidden; border-radius: 2px; touch-action: none; cursor: zoom-in; display: flex; justify-content: center; }
-.lb-zoom.zoomed { cursor: grab; }
-.lb-zoom.zoomed:active { cursor: grabbing; }
-.lb-zoom img { transform-origin: center; transition: transform 0.08s linear; user-select: none; -webkit-user-drag: none; }
-.lb-hint { margin: 10px 0 0; font-size: 11px; letter-spacing: 0.04em; color: #8f8e89; text-align: center; }
-@media (hover: none) { .lb-hint { display: none; } }
 /* The space view pins the stage while the page scrolls through a tall track */
 .space-track { position: relative; }
 .space-sticky { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
