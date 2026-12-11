@@ -626,14 +626,22 @@
         'the fireflies come out at night',
         'snow angels are my specialty',
         'welcome to my pond',
+        'katie made this pond for me!',
         ...FIRST,
       ];
       const bubble = document.getElementById('duckSay');
       let taps = 0, line = -1, hideTimer = null;
+      // Tapped over and over? He'll let you know
+      const TOO_MANY = ["okay okay, i'm awake!", 'hey, that tickles!', 'you really like poking ducks, huh', 'quack! (that means stop)', "my feathers can't take much more"];
+      let recent = [], grumpy = -1;
       function say() {
         taps++;
+        const nowMs = performance.now();
+        recent = recent.filter(t => nowMs - t < 4000); recent.push(nowMs);
         let text;
-        if (taps <= FIRST.length) { text = FIRST[taps - 1]; line = LINES.indexOf(text); }
+        if (recent.length >= 5 && taps > FIRST.length) {         // five taps in four seconds
+          grumpy = (grumpy + 1) % TOO_MANY.length; text = TOO_MANY[grumpy]; recent = [];
+        } else if (taps <= FIRST.length) { text = FIRST[taps - 1]; line = LINES.indexOf(text); }
         else {                                                    // random, but never the same line twice in a row
           let next; do next = Math.floor(Math.random() * LINES.length); while (next === line && LINES.length > 1);
           line = next; text = LINES[line];

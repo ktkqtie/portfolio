@@ -1236,7 +1236,11 @@ h1, h2, h3, .lede { text-wrap: balance; }
 .ring .art-open { height: 100%; width: auto; cursor: zoom-in; box-shadow: 0 18px 40px -22px rgba(30, 30, 28, 0.45); }
 .ring .art-open img { height: 100%; width: auto; -webkit-user-drag: none; }
 .ring .art-open:hover img { transform: none; }
-.ring .art-caption { display: none; }       /* the piece facing you is named below the ring instead */
+.ring .art-caption {                         /* a piece's name only appears while you hover it */
+  position: absolute; top: 100%; left: 0; right: 0; margin-top: 8px; opacity: 0; pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.ring .art-item.lit .art-caption { opacity: 1; }
 .ring-bar { display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 8px; }
 .ring-now { display: flex; gap: 10px; align-items: baseline; min-height: 18px; margin: 0; font-size: 12px; }
 .ring-now span { color: var(--ink); }
@@ -1285,3 +1289,9 @@ h1, h2, h3, .lede { text-wrap: balance; }
 .view-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 720px) { .view-switch { margin-left: 0; } }
 .space-track { overflow-anchor: none; }
+.ring-bar .ring-now { display: none; }      /* names only show on the piece you hover */
+/* Index columns are filled row by row (by script), so the order reads across the page */
+.masonry:has(.m-col) { columns: auto; display: flex; gap: 20px; align-items: flex-start; }
+.m-col { flex: 1; min-width: 0; list-style: none; }
+.m-col-list { list-style: none; margin: 0; padding: 0; }
+@media (max-width: 900px) { .masonry:has(.m-col) { gap: 14px; } }
